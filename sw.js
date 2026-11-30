@@ -1,10 +1,10 @@
 /* AQUACAST static demo app shell. Never cache user-imported CSVs or dynamic third-party responses. */
-const CACHE = 'aquacast-shell-v399-mobile-eval-fix';
+const CACHE = 'aquacast-shell-v401-chart-tooltips-and-darkmode';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/styles.css', './assets/aquacast-logo.png',
   './assets/icons/icon-192.png', './assets/icons/icon-512.png',
-  './js/data.js', './js/charts.js', './js/evaluation.js',
+  './js/data.js', './js/charts.js', './js/evaluation.js', './js/anomaly-detector.js',
   './js/forecast-insights.js', './js/station-forecast-guide.js',
   './js/chart-mode.js', './js/imports.js', './js/accuracy-dashboard.js', './js/transparency.js', './js/app.js', './js/notifications.js', './js/investigations.js', './js/pwa.js', './js/notice-modal.js'
 ];

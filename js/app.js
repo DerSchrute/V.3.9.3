@@ -35,6 +35,7 @@
   function flagForRecord(r){return data.anomalies.find(a=>a.station===r.station&&a.period===r.period);}
   function recordFlagged(r){return Boolean(flagForRecord(r));}
   loadManualFlags();
+  window.AQUACAST_DETECTOR?.syncAnomalies(data);
   for(const a of data.anomalies)if(!(a.id in state.anomalyStatuses))state.anomalyStatuses[a.id]=a.status;
   const totalFor = records => records.reduce((sum,r)=>sum+r.consumption,0);
   const tariffFromSelection = selection => {
@@ -183,7 +184,7 @@
   }
   function onSharedChange(key){
     if(!SYNC_KEYS.has(key))return;
-    if(key==='aquacast-v37-imported-records'){window.AQUACAST_IMPORTS?.restore(data);refreshPeriodFilters();syncFlagValues();}
+    if(key==='aquacast-v37-imported-records'){window.AQUACAST_IMPORTS?.restore(data);window.AQUACAST_DETECTOR?.syncAnomalies(data);applySharedAnomalyState();refreshPeriodFilters();syncFlagValues();}
     if(key===MANUAL_FLAGS_KEY){loadManualFlags();applySharedAnomalyState();}
     if(key===ANOMALY_STATUS_KEY)applySharedAnomalyState();
     redrawSharedInvestigation();
@@ -401,7 +402,7 @@
     try{const stored=JSON.parse(localStorage.getItem(ANOMALY_STATUS_KEY)||'{}');if(stored&&typeof stored==='object')for(const a of data.anomalies){if(['Open','Reviewed','Dismissed'].includes(stored[a.id]))state.anomalyStatuses[a.id]=stored[a.id];}}catch(err){console.warn('Could not load archived flag statuses',err);}
     setupTabSync();
     populateStationSelector();initLogin();initAccountMenu();initRecordFilters();
-    window.AQUACAST_IMPORTS?.init({data, onCommit:()=>{syncFlagValues();refreshPeriodFilters();renderAll();renderForecast();window.AQUACAST_CHARTS?.redraw?.();publishSharedChange('aquacast-v37-imported-records');}});
+    window.AQUACAST_IMPORTS?.init({data, onCommit:()=>{window.AQUACAST_DETECTOR?.syncAnomalies(data);applySharedAnomalyState();syncFlagValues();refreshPeriodFilters();renderAll();renderForecast();window.AQUACAST_CHARTS?.redraw?.();publishSharedChange('aquacast-v37-imported-records');}});
     $$('.nav-item').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
     $$('[data-goto]').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.goto)));
     $('#globalStation').addEventListener('change',e=>{if(state.role==='user')return;state.station=e.target.value;renderAll();if(state.page==='forecasting'){renderForecast();document.dispatchEvent(new CustomEvent('aquacast:page',{detail:{page:'forecasting',station:activeStation(),role:state.role}}));}});

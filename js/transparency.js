@@ -21,10 +21,12 @@
   const sample=prior.slice(-6).sort((x,y)=>x-y),n=sample.length;
   const med=n?(n%2?sample[(n-1)/2]:(sample[n/2-1]+sample[n/2])/2):null;
   const diff=med!==null&&med>0?(a.value-med)/med*100:null;
-  const manual=String(a.id).startsWith('MANUAL-');
-  const origin=manual?'Administrator-initiated flag':'Preloaded demonstration flag';
+  const manual=String(a.id).startsWith('MANUAL-'), auto=String(a.id).startsWith('AUTO-');
+  const origin=manual?'Administrator-initiated flag':auto?'Statistical screening (Modified Z-Score on forecast residuals)':'Preloaded demonstration flag';
   const baseline=med===null?'No preceding monthly readings available for this station.':`Previous ${n} month${n===1?'':'s'} median: ${med.toFixed(1)} m³. Observed: ${Number(a.value).toFixed(1)} m³.${diff===null?'':` Deviation: ${diff>=0?'+':''}${diff.toFixed(1)}%.`}`;
-  return `<details class="anomaly-explain"><summary>Why was this flagged?</summary><div class="anomaly-detail-body"><p><strong>Source:</strong> ${esc(origin)}</p><p><strong>Recorded reason:</strong> ${esc(a.reason)}</p><p><strong>Historical context:</strong> ${esc(baseline)}</p><p class="small-muted">The rolling median is descriptive context only. It is not the detection threshold or proof of an error. All demonstration flags require human verification; no NOPPO data is used.</p></div></details>`;
+  const rs=a.residualStats||null;
+  const residualHtml=rs?`<p><strong>Forecast Residual Analysis (${esc(rs.modelName)}):</strong> Predicted ${rs.predicted.toFixed(1)} m³ vs. Observed ${rs.observed.toFixed(1)} m³ (Residual $e_t$: ${rs.residual>=0?'+':''}${rs.residual.toFixed(1)} m³).</p><p><strong>Modified Z-Score ($M_t$):</strong> ${rs.modifiedZ.toFixed(2)} (Scale [${esc(rs.scaleKind)}]: ${rs.mad.toFixed(2)} m³, Threshold: ±${rs.threshold.toFixed(2)}) — <em>${esc(rs.direction)}</em>.</p>`.replace(/\$e_t\$/g,'eₜ').replace(/\$M_t\$/g,'Mₜ'):'';
+  return `<details class="anomaly-explain"><summary>Why was this flagged?</summary><div class="anomaly-detail-body"><p><strong>Source:</strong> ${esc(origin)}</p><p><strong>Recorded reason:</strong> ${esc(a.reason)}</p>${residualHtml}<p><strong>Historical context:</strong> ${esc(baseline)}</p><p class="small-muted">The rolling median and Modified Z-Score are screening context only, not proof of an error. All flags require human verification; no NOPPO data is used.</p></div></details>`;
  }
  function history(a){
   const list=events(a.id);

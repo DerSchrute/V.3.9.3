@@ -49,30 +49,88 @@
   function drawOnline() {
     if (!window.Chart) return drawNative();
     active = 'online';
-    const baseOptions = {
-      responsive:true, maintainAspectRatio:false, animation:false,
-      plugins:{legend:{display:false},tooltip:{enabled:true}},
-      scales:{x:{grid:{display:false},ticks:{autoSkip:true,maxTicksLimit:7}},
-              y:{min:0,grid:{color:'#edf0f3'},ticks:{precision:2}}}
-    };
+    const isDark = document.documentElement.dataset.theme === 'dark';
+    const gridColor = isDark ? '#26384a' : '#edf0f3';
+    const tickColor = isDark ? '#94a3b8' : '#718092';
+    const pointBg = isDark ? '#141f2c' : '#ffffff';
+    const teal = isDark ? '#2dd4bf' : '#2a8585';
+    const tealFill = isDark ? 'rgba(45, 212, 191, 0.14)' : 'rgba(42, 133, 133, 0.10)';
+    const blue = isDark ? '#60a5fa' : '#7c91b8';
     const specs = [
-      ['consumptionChart',latest.dashboard,'#2a8585',false],
-      ['forecastChart',latest.forecast,'#7c91b8',true]
+      ['consumptionChart', latest.dashboard, teal, false, 'Recorded sample'],
+      ['forecastChart', latest.forecast, blue, true, 'Illustrative future forecast']
     ];
-    specs.forEach(([id,values,color,dashed]) => {
+    specs.forEach(([id, values, color, dashed, label]) => {
       destroy(id);
       if (!values) return;
-      const canvas=document.getElementById(id);
+      const canvas = document.getElementById(id);
       if (!canvas || !canvas.getBoundingClientRect().width) return;
       const axis = window.AQUACAST_CHART_SCALE(values[1]);
       const options = {
-        ...baseOptions,
-        scales: {...baseOptions.scales, y:{...baseOptions.scales.y, min:axis.min, max:axis.max,
-          ticks:{stepSize:axis.step, precision:2}}}
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            enabled: true,
+            usePointStyle: true,
+            backgroundColor: isDark ? '#0f172a' : '#1e293b',
+            titleColor: '#f8fafc',
+            bodyColor: '#e2e8f0',
+            borderColor: isDark ? '#334155' : '#0f172a',
+            borderWidth: 1,
+            padding: 10,
+            cornerRadius: 8,
+            boxPadding: 5,
+            callbacks: {
+              labelColor: () => ({
+                borderColor: color,
+                backgroundColor: color,
+                borderWidth: 0,
+                borderRadius: 4
+              }),
+              label: (ctx) => {
+                const val = Number(ctx.parsed.y).toLocaleString('en-PH', { maximumFractionDigits: 1 });
+                return ` ${ctx.dataset.label}: ${val} m³`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { autoSkip: true, maxTicksLimit: 7, color: tickColor }
+          },
+          y: {
+            min: axis.min,
+            max: axis.max,
+            grid: { color: gridColor },
+            ticks: { stepSize: axis.step, precision: 2, color: tickColor }
+          }
+        }
       };
-      instances[id] = new window.Chart(canvas,{
-        type:'line',
-        data:{labels:values[0],datasets:[{data:values[1],borderColor:color,backgroundColor:'rgba(42,133,133,.10)',fill:!dashed,tension:0,borderWidth:2.5,pointRadius:3,pointBackgroundColor:'#ffffff',pointBorderColor:color,pointBorderWidth:2,borderDash:dashed?[6,4]:[]}]},
+      instances[id] = new window.Chart(canvas, {
+        type: 'line',
+        data: {
+          labels: values[0],
+          datasets: [{
+            label,
+            data: values[1],
+            borderColor: color,
+            backgroundColor: tealFill,
+            fill: !dashed,
+            tension: 0,
+            borderWidth: 2.5,
+            pointRadius: 3.5,
+            pointHoverRadius: 5.5,
+            pointBackgroundColor: pointBg,
+            pointBorderColor: color,
+            pointBorderWidth: 2,
+            borderDash: dashed ? [6, 4] : []
+          }]
+        },
         options
       });
     });
@@ -104,6 +162,7 @@
   window.addEventListener('online', selectMode);
   window.addEventListener('offline', () => { version++; drawNative(); });
   window.addEventListener('resize', () => requestAnimationFrame(renderCurrent));
+  window.addEventListener('aquacast:theme', () => requestAnimationFrame(renderCurrent));
   document.addEventListener('DOMContentLoaded', () => {
     selectMode();
   });

@@ -5946,6 +5946,36 @@ body.notice-modal-open {
   background: var(--teal-soft) !important;
 }
 
+:root[data-theme="dark"] .tariff-card {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+}
+
+:root[data-theme="dark"] .tariff-summary div {
+  background: var(--surface-alt) !important;
+  border: 1px solid var(--border) !important;
+}
+
+:root[data-theme="dark"] .tariff-preview {
+  background: rgba(45, 212, 191, 0.12) !important;
+  border: 1px solid rgba(45, 212, 191, 0.28) !important;
+  color: var(--text) !important;
+}
+
+:root[data-theme="dark"] .tariff-preview strong {
+  color: var(--teal) !important;
+}
+
+:root[data-theme="dark"] .investigation-request {
+  background: var(--surface-alt) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text) !important;
+}
+
+:root[data-theme="dark"] .notice-published {
+  border-bottom-color: var(--border) !important;
+}
+
 /* Print Handling */
 @media print {
   :root[data-theme="dark"] {
