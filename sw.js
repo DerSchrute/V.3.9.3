@@ -1,5 +1,5 @@
 /* AQUACAST static demo app shell. Never cache user-imported CSVs or dynamic third-party responses. */
-const CACHE = 'aquacast-shell-v401-chart-tooltips-and-darkmode';
+const CACHE = 'aquacast-shell-v405-tariff-modal-and-inline-units';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/styles.css', './assets/aquacast-logo.png',

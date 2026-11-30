@@ -38,10 +38,26 @@
   window.AQUACAST_DETECTOR?.syncAnomalies(data);
   for(const a of data.anomalies)if(!(a.id in state.anomalyStatuses))state.anomalyStatuses[a.id]=a.status;
   const totalFor = records => records.reduce((sum,r)=>sum+r.consumption,0);
+  const tariffNum = (v, fallback) => {
+    if (v === '' || v === null || v === undefined) return fallback;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
   const tariffFromSelection = selection => {
     const schedule=data.baciwaTariffSchedule;
     const classification=schedule.classifications[selection.classification] || schedule.classifications.residential;
-    return {classification:selection.classification,size:selection.size,minimum:classification.minimumBySize[selection.size] ?? classification.minimumBySize['1/2'],tier1:classification.rates[0],tier2:classification.rates[1],tier3:classification.rates[2],tier4:classification.rates[3],tier5:classification.rates[4],tier6:classification.rates[5],effective:selection.effective||'2021-01-01'};
+    return {
+      classification:selection.classification,
+      size:selection.size,
+      minimum:tariffNum(selection.minimum, classification.minimumBySize[selection.size] ?? classification.minimumBySize['1/2']),
+      tier1:tariffNum(selection.tier1, classification.rates[0]),
+      tier2:tariffNum(selection.tier2, classification.rates[1]),
+      tier3:tariffNum(selection.tier3, classification.rates[2]),
+      tier4:tariffNum(selection.tier4, classification.rates[3]),
+      tier5:tariffNum(selection.tier5, classification.rates[4]),
+      tier6:tariffNum(selection.tier6, classification.rates[5]),
+      effective:selection.effective||'2021-01-01'
+    };
   };
   const tariffAt = (station, period) => {
     const versions = (state.tariffVersions[station]||[]).slice().sort((a,b)=>a.effective.localeCompare(b.effective));
@@ -276,7 +292,7 @@
   function renderAdmin() {
     if(state.role!=='admin') return;
     const schedule=data.baciwaTariffSchedule;
-    $('#adminTariffGrid').innerHTML=data.stations.filter(s=>state.station==='all'||s.id===state.station).map(s=>{const t=state.tariffs[s.id];const resolved=tariffFromSelection(t);return `<form class="panel tariff-card" data-tariff-form="${s.id}"><div class="panel-heading"><div><h2>${esc(s.name)}</h2><p>${esc(s.id)} · BACIWA reference schedule</p></div></div><label>Customer classification<select name="classification">${Object.entries(schedule.classifications).map(([key,c])=>`<option value="${key}" ${t.classification===key?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label><label>Connection/meter size<select name="size">${schedule.sizes.map(z=>`<option value="${z.value}" ${t.size===z.value?'selected':''}>${esc(z.label)}</option>`).join('')}</select></label><label>Tariff effective date<input name="effective" type="date" value="${esc(t.effective||'2026-01-01')}" required></label><div class="tariff-summary"><div><span>Minimum charge · first 10 m³</span><strong>${money(resolved.minimum)}</strong></div>${[[ '11–20 m³',resolved.tier1],['21–30 m³',resolved.tier2],['31–50 m³',resolved.tier3],['51–70 m³',resolved.tier4],['71–100 m³',resolved.tier5],['Above 100 m³',resolved.tier6]].map(([label,rate])=>`<div><span>${label}</span><strong>${money(rate)}/m³</strong></div>`).join('')}</div><label>Preview usage (m³)<input name="previewUsage" type="number" min="0" step="0.1" value="25"></label><div class="tariff-preview">Estimated cost at 25 m³: <strong>${money(estimateBill(25,resolved))}</strong></div><p class="small-muted">Rates are transcribed from the BACIWA table supplied by the user. This selection is a prototype assumption; verify provider, category, meter size, effective date, and other bill charges. Selections are saved locally in this browser. Rates are reference values only.</p><button class="primary-button" type="submit">Save tariff selection</button> <button class="secondary-button" type="button" data-tariff-reset="${s.id}">Reset station tariff</button></form>`;}).join('');
+    $('#adminTariffGrid').innerHTML=data.stations.filter(s=>state.station==='all'||s.id===state.station).map(s=>{const t=state.tariffs[s.id];const resolved=tariffFromSelection(t);const tierRows=[['minimum','Minimum charge · first 10 m³',resolved.minimum,''],['tier1','11–20 m³',resolved.tier1,'/m³'],['tier2','21–30 m³',resolved.tier2,'/m³'],['tier3','31–50 m³',resolved.tier3,'/m³'],['tier4','51–70 m³',resolved.tier4,'/m³'],['tier5','71–100 m³',resolved.tier5,'/m³'],['tier6','Above 100 m³',resolved.tier6,'/m³']];return `<form class="panel tariff-card" data-tariff-form="${s.id}"><div class="panel-heading"><div><h2>${esc(s.name)}</h2><p>${esc(s.id)} · BACIWA reference schedule</p></div></div><label>Customer classification<select name="classification">${Object.entries(schedule.classifications).map(([key,c])=>`<option value="${key}" ${t.classification===key?'selected':''}>${esc(c.label)}</option>`).join('')}</select></label><label>Connection/meter size<select name="size">${schedule.sizes.map(z=>`<option value="${z.value}" ${t.size===z.value?'selected':''}>${esc(z.label)}</option>`).join('')}</select></label><label>Tariff effective date<input name="effective" type="date" value="${esc(t.effective||'2021-01-01')}" required></label><div class="tariff-summary">${tierRows.map(([field,label,rate,unit])=>`<div class="tariff-rate-box"><label for="rate-${esc(s.id)}-${field}">${label}</label><div class="tariff-input-wrap"><span class="tariff-prefix">₱</span><input id="rate-${esc(s.id)}-${field}" name="${field}" type="number" min="0" step="0.01" value="${Number(rate).toFixed(2)}" required>${unit?`<span class="tariff-unit">${unit}</span>`:''}</div></div>`).join('')}</div><label>Preview usage (m³)<input name="previewUsage" type="number" min="0" step="0.1" value="25"></label><div class="tariff-preview">Estimated cost at <span>25</span> m³: <strong>${money(estimateBill(25,resolved))}</strong></div><p class="small-muted">Rates are transcribed from the BACIWA table supplied by the user. You can customize the minimum charge and tier rates above; selections are saved locally in this browser.</p><button class="primary-button" type="submit">Save tariff selection</button> <button class="secondary-button" type="button" data-tariff-reset="${s.id}">Reset station tariff</button></form>`;}).join('');
   }
   function selectAdminTab(tab){
     if(state.role!=='admin') return;
@@ -306,7 +322,7 @@
     applyTheme(current==='dark'?'light':'dark');
   }
   function closeAccountMenu(){const menu=$('#accountMenu'),trigger=$('#accountTrigger');menu.classList.add('hidden');trigger.setAttribute('aria-expanded','false');}
-  function closeAccountDialog(){const dialog=$('#accountDialog');if(!dialog.classList.contains('hidden')){dialog.classList.add('hidden');$('#accountTrigger').focus();}}
+  function closeAccountDialog(){const dialog=$('#accountDialog');if(!dialog.classList.contains('hidden')){dialog.classList.add('hidden');const done=$('#accountDialogDone');if(done)done.textContent='Close';}}
   function showAccountDialog(kind){
     closeAccountMenu();
     const title=$('#accountDialogTitle'),body=$('#accountDialogBody');
@@ -317,11 +333,22 @@
     }else if(kind==='privacy'){
       title.textContent='Privacy & security';
       body.innerHTML='<p><strong>Academic demonstration only.</strong> AQUACAST currently uses client-side sample accounts, not verified government authentication.</p><p>Do not enter real passwords or import confidential police records into this prototype. Signing out returns you to the login screen, but is not a server-side session revocation. An approved deployment requires secure authentication, server-side permissions, encrypted transport, and institutional data-handling controls.</p>';
+    }else if(kind==='alert'){
+      return;
     }else{
       title.textContent='Help & system information';
       body.innerHTML='<p>Use Home to review consumption, Records for monthly entries, Forecast for estimated usage, and Reports for monthly or yearly summaries. Use More for additional pages available to your role.</p><p>All displayed records are fictional. Contact your designated system administrator for access or reporting concerns; no support service is connected in this prototype.</p>';
     }
     $('#accountDialog').classList.remove('hidden');$('#accountDialogClose').focus();
+  }
+  function showAppAlert(heading, message, detail=''){
+    const title=$('#accountDialogTitle'),body=$('#accountDialogBody'),done=$('#accountDialogDone');
+    if(!title||!body||!$('#accountDialog')){alert(message);return;}
+    title.textContent=heading;
+    body.innerHTML=`<p><strong>${esc(message)}</strong></p>${detail?`<p class="small-muted">${esc(detail)}</p>`:''}`;
+    if(done)done.textContent='OK';
+    $('#accountDialog').classList.remove('hidden');
+    done?.focus();
   }
   function initAccountMenu(){
     const trigger=$('#accountTrigger'),menu=$('#accountMenu');
@@ -453,9 +480,9 @@
     $('#reportMonth').addEventListener('change',renderReport);
     $('#reportReset').addEventListener('click',()=>{initReportCalendar();renderReport();});
     $('#printReport').addEventListener('click',()=>window.print());
-    $('#adminTariffGrid').addEventListener('submit',e=>{const form=e.target.closest('[data-tariff-form]');if(!form)return;e.preventDefault();const id=form.dataset.tariffForm,fd=new FormData(form);const t={classification:String(fd.get('classification')),size:String(fd.get('size')),effective:String(fd.get('effective'))};if(!Number.isFinite(Date.parse(t.effective))||!data.baciwaTariffSchedule.classifications[t.classification]||!data.baciwaTariffSchedule.sizes.some(z=>z.value===t.size)){alert('Choose a valid classification, meter size, and effective date.');return;}state.tariffs[id]=t;state.tariffVersions[id]=state.tariffVersions[id].filter(v=>v.effective!==t.effective);state.tariffVersions[id].push({...t});state.tariffVersions[id].sort((a,b)=>a.effective.localeCompare(b.effective));localStorage.setItem('aquacast-v23-tariffs',JSON.stringify(state.tariffVersions));renderAll();renderForecast();renderAdmin();alert(`Saved demo tariff for ${stationName(id)}. Reports have been recalculated. Effective date must be on or before a record's month to affect that record.`);});
-    $('#adminTariffGrid').addEventListener('input',e=>{const form=e.target.closest('[data-tariff-form]');if(!form)return;const fd=new FormData(form);const selection={classification:String(fd.get('classification')),size:String(fd.get('size'))};const q=Number(fd.get('previewUsage'));const preview=form.querySelector('.tariff-preview strong');if(preview)preview.textContent=money(estimateBill(Math.max(0,q||0),tariffFromSelection(selection)));});
-    $('#adminTariffGrid').addEventListener('click',e=>{const id=e.target.dataset.tariffReset;if(!id)return;state.tariffVersions[id]=[{...data.defaultTariffs[id]}];state.tariffs[id]={...data.defaultTariffs[id]};localStorage.setItem('aquacast-v23-tariffs',JSON.stringify(state.tariffVersions));renderAll();renderAdmin();});
+    $('#adminTariffGrid').addEventListener('submit',e=>{const form=e.target.closest('[data-tariff-form]');if(!form)return;e.preventDefault();const id=form.dataset.tariffForm,fd=new FormData(form);const t={classification:String(fd.get('classification')),size:String(fd.get('size')),effective:String(fd.get('effective')),minimum:Number(fd.get('minimum')),tier1:Number(fd.get('tier1')),tier2:Number(fd.get('tier2')),tier3:Number(fd.get('tier3')),tier4:Number(fd.get('tier4')),tier5:Number(fd.get('tier5')),tier6:Number(fd.get('tier6'))};const ratesOk=['minimum','tier1','tier2','tier3','tier4','tier5','tier6'].every(k=>Number.isFinite(t[k])&&t[k]>=0);if(!Number.isFinite(Date.parse(t.effective))||!data.baciwaTariffSchedule.classifications[t.classification]||!data.baciwaTariffSchedule.sizes.some(z=>z.value===t.size)||!ratesOk){showAppAlert('Invalid tariff input','Please choose a valid classification, meter size, effective date, and non-negative tariff rates.');return;}state.tariffs[id]=t;state.tariffVersions[id]=state.tariffVersions[id].filter(v=>v.effective!==t.effective);state.tariffVersions[id].push({...t});state.tariffVersions[id].sort((a,b)=>a.effective.localeCompare(b.effective));localStorage.setItem('aquacast-v23-tariffs',JSON.stringify(state.tariffVersions));renderAll();renderForecast();renderAdmin();showAppAlert('Tariff selection saved',`Saved demo tariff for ${stationName(id)}. Reports have been recalculated.`,'Note: The tariff effective date must be on or before a record’s month to affect that record.');});
+    $('#adminTariffGrid').addEventListener('input',e=>{const form=e.target.closest('[data-tariff-form]');if(!form)return;const fd=new FormData(form);if(e.target.name==='classification'||e.target.name==='size'){const base=tariffFromSelection({classification:String(fd.get('classification')),size:String(fd.get('size'))});for(const k of ['minimum','tier1','tier2','tier3','tier4','tier5','tier6']){const inp=form.querySelector(`[name="${k}"]`);if(inp)inp.value=Number(base[k]).toFixed(2);}}const fresh=new FormData(form);const selection={classification:String(fresh.get('classification')),size:String(fresh.get('size')),minimum:fresh.get('minimum'),tier1:fresh.get('tier1'),tier2:fresh.get('tier2'),tier3:fresh.get('tier3'),tier4:fresh.get('tier4'),tier5:fresh.get('tier5'),tier6:fresh.get('tier6')};const q=Math.max(0,Number(fresh.get('previewUsage'))||0);const preview=form.querySelector('.tariff-preview');if(preview)preview.innerHTML=`Estimated cost at <span>${number(q)}</span> m³: <strong>${money(estimateBill(q,tariffFromSelection(selection)))}</strong>`;});
+    $('#adminTariffGrid').addEventListener('click',e=>{const id=e.target.dataset.tariffReset;if(!id)return;state.tariffVersions[id]=[{...data.defaultTariffs[id]}];state.tariffs[id]={...data.defaultTariffs[id]};localStorage.setItem('aquacast-v23-tariffs',JSON.stringify(state.tariffVersions));renderAll();renderAdmin();showAppAlert('Station tariff reset',`Restored default BACIWA reference tariff for ${stationName(id)}.`);});
     $('#dismissBanner').addEventListener('click',()=>$('.prototype-banner').classList.add('hidden'));
     document.querySelectorAll('[data-admin-tab]').forEach(b=>b.addEventListener('click',()=>selectAdminTab(b.dataset.adminTab)));
     $('#mobileMenu').addEventListener('click',()=>toggleMobileNav());
