@@ -1,5 +1,5 @@
 /* AQUACAST static demo app shell. Never cache user-imported CSVs or dynamic third-party responses. */
-const CACHE = 'aquacast-shell-v397-fix-overview-btn';
+const CACHE = 'aquacast-shell-v399-mobile-eval-fix';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './css/styles.css', './assets/aquacast-logo.png',
